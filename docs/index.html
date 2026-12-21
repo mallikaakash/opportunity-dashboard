@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Fieldnotes · Opportunity tracker</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><strong><i>✳</i> Fieldnotes</strong><span>Opportunity tracker</span><button hidden id="lock">Lock</button></header>
+<form id="gate"><small>PRIVATE COLLECTION</small><h1>Open your tracker</h1><p>Use your shared key to read both agents’ reports. The key stays in this tab.</p><label>Access key<input id="key" type="password" autocomplete="off" required placeholder="Paste your 64-character key"></label><button class="primary">Unlock dashboard →</button><p id="error" role="alert"></p></form>
+<main hidden><div class="line"><h1>Opportunities</h1><button id="export">Download CSV ↓</button></div>
+<p id="summary"></p>
+<nav><button data-view="all" class="selected">Shortlist</button><button data-view="review">Review</button><button data-view="saved">Saved</button><button data-view="everything">All records</button></nav>
+<form id="filters">
+<label>Search<input type="search" id="q" placeholder="Title, lab, funding…"></label>
+<label>Agent<select id="agent"><option value="">Both agents</option><option>General</option><option>Research</option></select></label>
+<label>Category<select id="category"><option value="">All categories</option></select></label>
+<label>From (IST)<input type="date" id="from"></label><label>Through (IST)<input type="date" id="to"></label>
+<label>Eligibility<select id="person"><option value="">Any eligibility</option><option value="a">Aakash · yes</option><option value="v">Violina · yes or likely</option><option value="check">Needs checking</option></select></label>
+<label>Min. score<input id="score" type="number" min="0" max="100" placeholder="0"></label>
+<label>Sort<select id="sort"><option>Newest</option><option>Highest score</option><option>Oldest</option><option>Title</option></select></label>
+<label>Progress<select id="progress"><option value="">Any progress</option><option>Interested</option><option>Applied</option><option>Ignored</option></select></label>
+<button type="reset">Reset filters</button></form>
+<div class="line"><strong id="count"></strong><span>Dates refer to report days · Saves are local to this browser</span></div>
+<div id="list"></div></main>
+<dialog><form method="dialog"><button>Close ×</button></form><section></section></dialog>
+</body></html>

@@ -1,0 +1,7 @@
+*.key
+*.txt
+.env*
+*.pem
+*.csv
+*.json
+node_modules/
