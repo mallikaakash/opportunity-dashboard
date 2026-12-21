@@ -15,13 +15,24 @@ async function load(name,key){
     return r;
   }));
 }
+async function unlock(value){
+  const response=await fetch('unlock.bin',{cache:'no-store'});
+  if(!response.ok)throw Error('Missing key envelope');
+  const box=new Uint8Array(await response.arrayBuffer());
+  const password=await crypto.subtle.importKey('raw',new TextEncoder().encode(value),'PBKDF2',false,['deriveKey']);
+  const wrappingKey=await crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:box.slice(0,16),iterations:1200000,hash:'SHA-256'},
+    password,{name:'AES-GCM',length:256},false,['decrypt']);
+  return new Uint8Array(await crypto.subtle.decrypt(
+    {name:'AES-GCM',iv:box.slice(16,28)},wrappingKey,box.slice(28)));
+}
 let markKey;
 $('gate').onsubmit=async e=>{
   e.preventDefault();
   const value=$('key').value.trim();
-  if(!/^[a-f0-9]{64}$/i.test(value))return $('error').textContent='Enter all 64 characters.';
+  $('error').textContent='Unlocking…';
   try{
-    const bytes=Uint8Array.from(value.match(/../g),v=>parseInt(v,16));
+    const bytes=await unlock(value);
     const k=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
     markKey=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const feeds=await Promise.all(['general','research'].map(n=>load(n,k)));
@@ -29,7 +40,7 @@ $('gate').onsubmit=async e=>{
     $('summary').textContent=feeds.map((feed,i)=>(i?'Research':'General')+' · '+(feed.length?feed.length+' records through '+feed.map(r=>r.date).sort().at(-1):'Awaiting first report')).join('     /     ');
     for(const c of [...new Set(data.map(r=>r.category))].sort())$('category').add(new Option(c,c));
     $('gate').hidden=true;$('key').value='';$('lock').hidden=false;document.querySelector('main').hidden=false;render();
-  }catch{$('error').textContent='Could not unlock. Check your key and connection.'}
+  }catch{$('error').textContent='Could not unlock. Check your passphrase and connection.'}
 };
 $('lock').onclick=()=>location.reload();
 function detail(r){

@@ -2,9 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Fieldnotes · Opportunity tracker</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<title>Fieldnotes · Opportunity tracker</title><link rel="stylesheet" href="style.css"><script defer src="app.js?v=2"></script></head>
 <body><header><strong><i>✳</i> Fieldnotes</strong><span>Opportunity tracker</span><button hidden id="lock">Lock</button></header>
-<form id="gate"><small>PRIVATE COLLECTION</small><h1>Open your tracker</h1><p>Use your shared key to read both agents’ reports. The key stays in this tab.</p><label>Access key<input id="key" type="password" autocomplete="off" required placeholder="Paste your 64-character key"></label><button class="primary">Unlock dashboard →</button><p id="error" role="alert"></p></form>
+<form id="gate"><small>PRIVATE COLLECTION</small><h1>Open your tracker</h1><p>Use your shared passphrase to read both agents’ reports. Decryption happens in this tab.</p><label>Passphrase<input id="key" type="password" autocomplete="current-password" required placeholder="Enter your passphrase"></label><button class="primary">Unlock dashboard →</button><p id="error" role="alert"></p></form>
 <main hidden><div class="line"><h1>Opportunities</h1><button id="export">Download CSV ↓</button></div>
 <p id="summary"></p>
 <nav><button data-view="all" class="selected">Shortlist</button><button data-view="review">Review</button><button data-view="saved">Saved</button><button data-view="everything">All records</button></nav>

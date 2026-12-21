@@ -1,6 +1,8 @@
 const {chromium}=require("playwright"),fs=require("fs"),assert=require("assert"),crypto=require("crypto")
 const base="https://mallikaakash.github.io/opportunity-dashboard/"
 const key=crypto.randomBytes(32)
+const phrase=crypto.randomBytes(12).toString('hex')
+const envelope=require('./wrap.cjs')(key,phrase)
 function encrypted(name,rows){
   const iv=crypto.randomBytes(12),c=crypto.createCipheriv("aes-256-gcm",key,iv)
   c.setAAD(Buffer.from(name))
@@ -13,7 +15,8 @@ function encrypted(name,rows){
   const p=await browser.newPage({viewport:{width,height:850}})
   p.setDefaultTimeout(5000)
   await p.route("**/*",route=>{
-   let file=route.request().url().slice(base.length)||"index.html"
+   let file=route.request().url().slice(base.length).split("?")[0]||"index.html"
+   if(file==="unlock.bin")return route.fulfill({body:envelope})
    if(!['index.html','app.js','style.css','general.bin','research.bin'].includes(file))return route.abort()
    if(file.endsWith(".bin")){
      const feed=file.split('.')[0]
@@ -22,9 +25,9 @@ function encrypted(name,rows){
    return route.fulfill({path:'docs/'+file})
   })
   await p.goto(base)
-  await p.fill('#key','0'.repeat(64));await p.click('.primary')
-  await p.waitForSelector('#error:not(:empty)')
-  await p.fill('#key',key.toString('hex'));await p.click('.primary')
+  await p.fill('#key','wrong phrase');await p.click('.primary')
+  await p.waitForSelector('#error:has-text("Could not unlock")')
+  await p.fill('#key',phrase);await p.click('.primary')
   await p.waitForSelector('.row')
   assert.equal(await p.locator('.row').count(),2)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
