@@ -38,11 +38,15 @@ $('gate').onsubmit=async e=>{
     const feeds=await Promise.all(['general','research'].map(n=>load(n,k)));
     data=feeds.flat();markKey=null;
     $('summary').textContent=feeds.map((feed,i)=>(i?'Research':'General')+' · '+(feed.length?feed.length+' records through '+feed.map(r=>r.date).sort().at(-1):'Awaiting first report')).join('     /     ');
-    for(const c of [...new Set(data.map(r=>r.category))].sort())$('category').add(new Option(c,c));
+    for(const day of [...new Set(data.map(r=>r.date))].sort().reverse())$('date').add(new Option(formatDate(day),day));
     $('gate').hidden=true;$('key').value='';$('lock').hidden=false;document.querySelector('main').hidden=false;render();
   }catch{$('error').textContent='Could not unlock. Check your passphrase and connection.'}
 };
 $('lock').onclick=()=>location.reload();
+function formatDate(day){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return day;
+  return new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+}
 function detail(r){
   const d=document.querySelector('dialog'),s=d.querySelector('section');
   s.replaceChildren(el('small',r.agent+' · '+r.date),el('h2',r.title));
@@ -56,6 +60,11 @@ function detail(r){
     const a=el('a',url===r.url?'Open source ↗':'Apply ↗');
     a.href=url;a.target='_blank';a.rel='noopener noreferrer';s.append(a,el('br',''));
   }
+  const select=el('select','');
+  for(const option of ['','Interested','Applied','Ignored'])select.add(new Option(option||'No status',option));
+  select.value=localStorage.getItem(r.id)||'';
+  select.onchange=()=>{localStorage.setItem(r.id,select.value);render()};
+  const label=el('label','Progress · saved on this browser');label.append(select);s.append(label);
   d.showModal();
 }
 function render(){
@@ -65,30 +74,42 @@ function render(){
     if(view==='all'&&(!['Shortlist','open'].includes(r.status)||saved==='Ignored'))return false;
     if(view==='review'&&!['Review','uncertain','future'].includes(r.status))return false;
     if(view==='saved'&&!['Interested','Applied'].includes(saved))return false;
-    if(val('progress')&&saved!==val('progress'))return false;
-    if(val('from')&&r.date<val('from')||val('to')&&r.date>val('to'))return false;
-    if(val('agent')&&r.agent!==val('agent')||val('category')&&r.category!==val('category'))return false;
-    if(val('score')&&Number(r.score||0)<Number(val('score')))return false;
-    const p=val('person');
-    if(p==='a'&&r.a!=='yes'||p==='v'&&!['yes','Likely eligible','Confirmed eligible'].includes(r.v))return false;
-    if(p==='check'&&![r.a,r.v].some(v=>/check|requires confirmation/i.test(v)))return false;
+    if(val('date')&&r.date!==val('date')||val('agent')&&r.agent!==val('agent'))return false;
     return Object.values(r).join(' ').toLowerCase().includes(val('q').trim().toLowerCase());
   });
-  filtered.sort((a,b)=>({Oldest:a.date.localeCompare(b.date),Title:a.title.localeCompare(b.title),
-    'Highest score':Number(b.score||0)-Number(a.score||0)}[val('sort')]??b.date.localeCompare(a.date)));
-  $('count').textContent=filtered.length+' records';$('export').disabled=!filtered.length;
-  $('list').replaceChildren();
-  if(!filtered.length)$('list').append(el('p','No records in this view. Try All records or reset filters.'));
+  filtered.sort((a,b)=>b.date.localeCompare(a.date)||Number(b.score||0)-Number(a.score||0));
+  $('count').textContent=filtered.length;
+  $('export').disabled=!filtered.length;
+  const list=$('list');list.replaceChildren();
+  if(!filtered.length){
+    list.append(el('p',view==='saved'?'Bookmark an opportunity to see it here.':'No matches. Try another date, agent or search.'));
+    return;
+  }
+  const header=el('div','');header.className='columns';
+  for(const title of ['Opportunity','Deadline','Score',''])header.append(el('span',title));
+  list.append(header);
   for(const r of filtered){
     const row=el('article','');row.className='row';
     const body=el('div',''),button=el('button',r.title);button.className='title';button.onclick=()=>detail(r);
-    body.append(button,el('span',[r.agent,r.date,r.category,r.status].join(' · ')));
-    const due=el('span',r.deadline||'Deadline unknown');due.className='due';
-    const select=el('select','');select.setAttribute('aria-label','Progress for '+r.title);
-    for(const s of ['','Interested','Applied','Ignored'])select.add(new Option(s||'Set status',s));
-    select.value=localStorage.getItem(r.id)||'';
-    select.onchange=()=>{localStorage.setItem(r.id,select.value);render()};
-    row.append(el('b',r.score||'—'),body,due,select);$('list').append(row);
+    const saved=localStorage.getItem(r.id)||'';
+    const needsCheck=[r.a,r.v].some(v=>/check|requires confirmation/i.test(v));
+    const meta=el('span',[r.category,r.location&&r.location!=='unknown'?r.location:'',saved].filter(Boolean).join('  ·  '));
+    body.append(button,meta);
+    const due=el('span',!r.deadline||/unknown|unconfirmed/i.test(r.deadline)?'Unconfirmed':formatDate(r.deadline));
+    due.className='due';
+    if(needsCheck)due.append(el('small','Check eligibility'));
+    const star=el('button','');star.className='save';
+    const on=['Interested','Applied'].includes(saved);
+    star.setAttribute('aria-pressed',String(on));
+    star.title=saved==='Applied'?'Edit progress':on?'Remove bookmark':'Save opportunity';
+    star.setAttribute('aria-label',star.title+' · '+r.title);
+    star.innerHTML='<svg width="18" height="21" viewBox="0 0 18 21" aria-hidden="true"><path d="M3 2h12v17l-6-4-6 4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+    star.onclick=()=>{
+      if(saved==='Applied'){detail(r);return}
+      localStorage.setItem(r.id,on?'':'Interested');render();
+    };
+    const score=el('b',r.score||'—');score.title='Relevance out of 100';
+    row.append(body,due,score,star);list.append(row);
   }
 }
 document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{
