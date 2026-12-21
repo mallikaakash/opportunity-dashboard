@@ -1,0 +1,42 @@
+const {chromium}=require("playwright"),fs=require("fs"),assert=require("assert"),crypto=require("crypto")
+const base="https://mallikaakash.github.io/opportunity-dashboard/"
+const key=crypto.randomBytes(32)
+function encrypted(name,rows){
+  const iv=crypto.randomBytes(12),c=crypto.createCipheriv("aes-256-gcm",key,iv)
+  c.setAAD(Buffer.from(name))
+  return Buffer.concat([iv,c.update(JSON.stringify(rows)),c.final(),c.getAuthTag()])
+}
+;(async()=>{
+ const browser=await chromium.launch({channel:"chrome",headless:true})
+ try{
+ for (const width of [390,1280]){
+  const p=await browser.newPage({viewport:{width,height:850}})
+  p.setDefaultTimeout(5000)
+  await p.route("**/*",route=>{
+   let file=route.request().url().slice(base.length)||"index.html"
+   if(!['index.html','app.js','style.css','general.bin','research.bin'].includes(file))return route.abort()
+   if(file.endsWith(".bin")){
+     const feed=file.split('.')[0]
+     return route.fulfill({body:encrypted(feed,[{title:feed,url:'https://example.org/'+feed,status:feed==='general'?'Shortlist':'open',date:feed==='general'?'2026-12-20':'2026-12-21',category:'Sample',score:'81'}])})
+   }
+   return route.fulfill({path:'docs/'+file})
+  })
+  await p.goto(base)
+  await p.fill('#key','0'.repeat(64));await p.click('.primary')
+  await p.waitForSelector('#error:not(:empty)')
+  await p.fill('#key',key.toString('hex'));await p.click('.primary')
+  await p.waitForSelector('.row')
+  assert.equal(await p.locator('.row').count(),2)
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await p.fill('#from','2026-12-21')
+  assert.equal(await p.textContent('.title'),'research')
+  await p.selectOption('.row select','Interested')
+  await p.click('[data-view=saved]')
+  await p.click('.title'); await p.click('dialog button')
+  const [download]=await Promise.all([p.waitForEvent('download'),p.click('#export')])
+  assert(fs.readFileSync(await download.path(),'utf8').includes('Interested'))
+  await p.click('#lock');await p.waitForSelector('#gate')
+  console.log(width,'passed')
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
