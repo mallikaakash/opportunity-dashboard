@@ -54,7 +54,7 @@ function formatDate(day){
 function detail(r){
   const d=document.querySelector('dialog'),s=d.querySelector('section');
   s.replaceChildren(el('small',r.owner+' · '+r.agent+' · '+r.date),el('h2',r.title));
-  const labels={a:'Aakash',v:'Violina',fit:'Assessment',benefit:'Benefits',evidence:'Source excerpt',action:'Next step',idea:'Suggested research direction'};
+  const labels={kind:'Type',alignment:'Research alignment / 30',deadlineEvidence:'Deadline source',requirements:'Eligibility rules',recruitment:'Recruitment status',a:'Aakash',v:'Violina',fit:'Assessment',benefit:'Benefits',evidence:'Source excerpt',action:'Next step',idea:'Suggested research direction'};
   for(const [k,v] of Object.entries(r)){
     if(['id','date','agent','owner','title','url','apply'].includes(k)||!v||v==='unknown')continue;
     s.append(el('strong',labels[k]||k[0].toUpperCase()+k.slice(1)),el('p',v));
@@ -75,13 +75,19 @@ function render(){
   const val=id=>$(id).value;
   filtered=data.filter(r=>{
     const saved=localStorage.getItem(r.id)||'';
+    if(['closed','ineligible'].includes(r.status))return false;
+    if(/students? only|student[- ]only|must be (currently )?enrolled|current student status required|student travel grant|student research competition|doctoral consortium/i.test([r.title,r.requirements,r.fit].join(' ')))return false;
+    if(view==='labs'&&r.kind!=='Lab or team')return false;
+    if(view==='calls'&&!/shared task|challenge|competition|workshop|open task|call for (papers|participation)|hackathon/i.test([r.title,r.kind,r.category].join(' ')))return false;
     if(view==='all'&&(!['Shortlist','open'].includes(r.status)||saved==='Ignored'))return false;
     if(view==='review'&&!['Review','uncertain','future'].includes(r.status))return false;
     if(view==='saved'&&!['Interested','Applied'].includes(saved))return false;
     if(val('date')&&r.date!==val('date')||val('agent')&&r.agent!==val('agent')&&r.owner!==val('agent'))return false;
     return Object.values(r).join(' ').toLowerCase().includes(val('q').trim().toLowerCase());
   });
-  filtered.sort((a,b)=>b.date.localeCompare(a.date)||Number(b.score||0)-Number(a.score||0));
+  const priority=r=>r.status==='open'||r.status==='Shortlist'?1:0;
+  filtered.sort((a,b)=>(view==='labs'?Number(b.alignment||0)-Number(a.alignment||0):
+    view==='calls'?priority(b)-priority(a):0)||b.date.localeCompare(a.date)||Number(b.score||0)-Number(a.score||0));
   $('count').textContent=filtered.length;
   $('export').disabled=!filtered.length;
   const list=$('list');list.replaceChildren();
@@ -90,7 +96,7 @@ function render(){
     return;
   }
   const header=el('div','');header.className='columns';
-  for(const title of ['Opportunity','Deadline','Score',''])header.append(el('span',title));
+  for(const title of ['Opportunity',view==='labs'?'Recruitment':'Deadline',view==='labs'?'Fit / 30':'Score',''])header.append(el('span',title));
   list.append(header);
   for(const r of filtered){
     const row=el('article','');row.className='row';
@@ -102,9 +108,13 @@ function render(){
     tag.className='tag '+r.owner.toLowerCase();
     meta.prepend(tag);
     body.append(button,meta);
+    if(view==='labs'&&r.fit)body.append(el('p',r.fit));
     const due=el('span',r.agent==='Research'&&r.status==='Review'?'Unverified lead':!r.deadline||/unknown|unconfirmed/i.test(r.deadline)?'Unconfirmed':formatDate(r.deadline));
     due.className='due';
-    if(needsCheck)due.append(el('small','Check eligibility'));
+    if(view==='labs'){
+      due.textContent=(!r.recruitment||r.recruitment==='unknown')?'No verified opening':r.recruitment;
+    }else if(view==='calls')due.append(el('small',r.status==='open'?'Open':r.status==='future'?'Upcoming':'Check status'));
+    else if(needsCheck)due.append(el('small','Check eligibility'));
     const star=el('button','');star.className='save';
     const on=['Interested','Applied'].includes(saved);
     star.setAttribute('aria-pressed',String(on));
@@ -115,7 +125,7 @@ function render(){
       if(saved==='Applied'){detail(r);return}
       localStorage.setItem(r.id,on?'':'Interested');render();
     };
-    const score=el('b',r.score||'—');score.title='Relevance out of 100';
+    const score=el('b',(view==='labs'?r.alignment:r.score)||'—');score.title=view==='labs'?'Research alignment out of 30':'Relevance out of 100';
     row.append(body,due,score,star);list.append(row);
   }
 }

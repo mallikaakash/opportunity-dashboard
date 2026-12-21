@@ -20,7 +20,7 @@ function encrypted(name,rows){
    if(!['index.html','app.js','style.css','general.bin','research.bin'].includes(file))return route.abort()
    if(file.endsWith(".bin")){
      const feed=file.split('.')[0]
-     return route.fulfill({body:encrypted(feed,(feed==='general'?['Shared']:['Aakash','Violina']).map(owner=>({owner,title:feed,url:'https://example.org/'+feed,status:feed==='general'?'Shortlist':'open',date:feed==='general'?'2026-12-20':'2026-12-21',category:'Sample',score:'81'})))})
+     return route.fulfill({body:encrypted(feed,(feed==='general'?['Shared']:['Aakash','Violina']).map(owner=>({owner,kind:owner==='Aakash'?'Workshop':'Lab or team',title:feed,url:'https://example.org/'+feed,status:feed==='general'?'Shortlist':'open',date:feed==='general'?'2026-12-20':'2026-12-21',category:'Sample',score:'81'})))})
    }
    return route.fulfill({path:'docs/'+file})
   })
@@ -33,6 +33,11 @@ function encrypted(name,rows){
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await p.selectOption('#agent','Research')
   assert.equal(await p.locator('.row').count(),2)
+  await p.click('[data-view=calls]')
+  assert.equal(await p.textContent('.tag'),'Aakash')
+  await p.click('[data-view=labs]')
+  assert.equal(await p.textContent('.tag'),'Violina')
+  await p.click('[data-view=all]')
   await p.selectOption('#agent','Violina')
   assert.equal(await p.textContent('.tag'),'Violina')
   assert.equal(await p.locator('.row').count(),1)
