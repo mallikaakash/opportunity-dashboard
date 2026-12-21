@@ -10,7 +10,8 @@ async function load(name,key){
   const rows=JSON.parse(new TextDecoder().decode(plain));
   return Promise.all(rows.map(async r=>{
     r.agent=name==='general'?'General':'Research';
-    const hash=await crypto.subtle.sign('HMAC',markKey,new TextEncoder().encode(r.url+'|'+r.title));
+    r.owner=name==='general'?'Shared':(r.owner||'Violina');
+    const hash=await crypto.subtle.sign('HMAC',markKey,new TextEncoder().encode((r.owner==='Aakash'?'Aakash|':'')+r.url+'|'+r.title));
     r.id='fn-'+Array.from(new Uint8Array(hash)).join('-');
     return r;
   }));
@@ -37,7 +38,10 @@ $('gate').onsubmit=async e=>{
     markKey=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const feeds=await Promise.all(['general','research'].map(n=>load(n,k)));
     data=feeds.flat();markKey=null;
-    $('summary').textContent=feeds.map((feed,i)=>(i?'Research':'General')+' · '+(feed.length?feed.length+' records through '+feed.map(r=>r.date).sort().at(-1):'Awaiting first report')).join('     /     ');
+    $('summary').textContent=['Shared','Aakash','Violina'].map(person=>{
+      const rows=data.filter(r=>r.owner===person);
+      return (person==='Shared'?'General':person)+' · '+(rows.length?rows.length+' records through '+formatDate(rows.map(r=>r.date).sort().at(-1)):'Awaiting first report');
+    }).join('   /   ');
     for(const day of [...new Set(data.map(r=>r.date))].sort().reverse())$('date').add(new Option(formatDate(day),day));
     $('gate').hidden=true;$('key').value='';$('lock').hidden=false;document.querySelector('main').hidden=false;render();
   }catch{$('error').textContent='Could not unlock. Check your passphrase and connection.'}
@@ -49,10 +53,10 @@ function formatDate(day){
 }
 function detail(r){
   const d=document.querySelector('dialog'),s=d.querySelector('section');
-  s.replaceChildren(el('small',r.agent+' · '+r.date),el('h2',r.title));
+  s.replaceChildren(el('small',r.owner+' · '+r.agent+' · '+r.date),el('h2',r.title));
   const labels={a:'Aakash',v:'Violina',fit:'Assessment',benefit:'Benefits',evidence:'Source excerpt',action:'Next step',idea:'Suggested research direction'};
   for(const [k,v] of Object.entries(r)){
-    if(['id','date','agent','title','url','apply'].includes(k)||!v||v==='unknown')continue;
+    if(['id','date','agent','owner','title','url','apply'].includes(k)||!v||v==='unknown')continue;
     s.append(el('strong',labels[k]||k[0].toUpperCase()+k.slice(1)),el('p',v));
   }
   for(const url of new Set([r.url,r.apply])){
@@ -74,7 +78,7 @@ function render(){
     if(view==='all'&&(!['Shortlist','open'].includes(r.status)||saved==='Ignored'))return false;
     if(view==='review'&&!['Review','uncertain','future'].includes(r.status))return false;
     if(view==='saved'&&!['Interested','Applied'].includes(saved))return false;
-    if(val('date')&&r.date!==val('date')||val('agent')&&r.agent!==val('agent'))return false;
+    if(val('date')&&r.date!==val('date')||val('agent')&&r.agent!==val('agent')&&r.owner!==val('agent'))return false;
     return Object.values(r).join(' ').toLowerCase().includes(val('q').trim().toLowerCase());
   });
   filtered.sort((a,b)=>b.date.localeCompare(a.date)||Number(b.score||0)-Number(a.score||0));
@@ -94,8 +98,11 @@ function render(){
     const saved=localStorage.getItem(r.id)||'';
     const needsCheck=[r.a,r.v].some(v=>/check|requires confirmation/i.test(v));
     const meta=el('span',[r.category,r.location&&r.location!=='unknown'?r.location:'',saved].filter(Boolean).join('  ·  '));
+    const tag=el('span',r.owner==='Shared'?'General':r.owner);
+    tag.className='tag '+r.owner.toLowerCase();
+    meta.prepend(tag);
     body.append(button,meta);
-    const due=el('span',!r.deadline||/unknown|unconfirmed/i.test(r.deadline)?'Unconfirmed':formatDate(r.deadline));
+    const due=el('span',r.agent==='Research'&&r.status==='Review'?'Unverified lead':!r.deadline||/unknown|unconfirmed/i.test(r.deadline)?'Unconfirmed':formatDate(r.deadline));
     due.className='due';
     if(needsCheck)due.append(el('small','Check eligibility'));
     const star=el('button','');star.className='save';
