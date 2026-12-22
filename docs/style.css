@@ -55,3 +55,5 @@ header span,.columns{display:none}main{margin:24px auto}.line{flex-wrap:wrap;gap
 nav{overflow-x:auto;white-space:nowrap;gap:20px}
 .row p{margin:7px 0 0;font-size:14px}
 @media(max-width:700px){nav{gap:15px;justify-content:flex-start}.due:before{content:none}}
+
+.contact{display:block;width:fit-content;max-width:100%;overflow-wrap:anywhere;color:#216553;font-size:14px;margin:6px 0;text-underline-offset:3px}

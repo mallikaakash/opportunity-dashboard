@@ -51,17 +51,38 @@ function formatDate(day){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return day;
   return new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 }
+function emailLink(address){
+  if(!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(address))return null;
+  const link=el('a',address);
+  link.href='mailto:'+address;
+  link.className='contact';
+  return link;
+}
+const sources={contactSource:'Contact directory',rulesUrl:'Admission requirements',cycleUrl:'Application dates',projectUrl:'Research projects'};
+function latestLabs(rows){
+  const labs=new Map();
+  for(const r of rows){
+    // A publications subpage and the lab home page can describe the same team.
+    const key=r.owner+'|'+r.url.replace(/\/(publications\/?)?$/,'');
+    const old=labs.get(key);
+    if(!old||r.date>old.date||r.date===old.date&&r.contact&&!old.contact)labs.set(key,r);
+  }
+  return [...labs.values()];
+}
 function detail(r){
   const d=document.querySelector('dialog'),s=d.querySelector('section');
   s.replaceChildren(el('small',r.owner+' · '+r.agent+' · '+r.date),el('h2',r.title));
-  const labels={kind:'Type',alignment:'Research alignment / 30',deadlineEvidence:'Deadline source',requirements:'Eligibility rules',recruitment:'Recruitment status',a:'Aakash',v:'Violina',fit:'Assessment',benefit:'Benefits',evidence:'Source excerpt',action:'Next step',idea:'Suggested research direction'};
+  const labels={recruitmentEvidence:'Hiring notice excerpt',project:'Project or research area',kind:'Type',alignment:'Research alignment / 30',deadlineEvidence:'Deadline source',requirements:'Eligibility rules',recruitment:'Recruitment status',a:'Aakash',v:'Violina',fit:'Assessment',benefit:'Benefits',evidence:'Source excerpt',action:'Next step',idea:'Suggested research direction'};
   for(const [k,v] of Object.entries(r)){
-    if(['id','date','agent','owner','title','url','apply'].includes(k)||!v||v==='unknown')continue;
-    s.append(el('strong',labels[k]||k[0].toUpperCase()+k.slice(1)),el('p',v));
+    if(Object.hasOwn(sources,k)||['id','date','agent','owner','title','url','apply'].includes(k)||!v||v==='unknown')continue;
+    s.append(el('strong',labels[k]||k[0].toUpperCase()+k.slice(1)),k==='contact'&&emailLink(v)||el('p',v));
   }
-  for(const url of new Set([r.url,r.apply])){
+  const links=new Map([[r.url,'Open source']]);
+  if(r.apply&&r.apply!==r.url)links.set(r.apply,'Apply');
+  for(const [key,label] of Object.entries(sources))if(!links.has(r[key]))links.set(r[key],label);
+  for(const [url,label] of links){
     if(!/^https:\/\//i.test(url))continue;
-    const a=el('a',url===r.url?'Open source ↗':'Apply ↗');
+    const a=el('a',label+' ↗');
     a.href=url;a.target='_blank';a.rel='noopener noreferrer';s.append(a,el('br',''));
   }
   const select=el('select','');
@@ -73,7 +94,8 @@ function detail(r){
 }
 function render(){
   const val=id=>$(id).value;
-  filtered=data.filter(r=>{
+  const pool=view==='labs'&&!val('date')?latestLabs(data.filter(r=>r.kind==='Lab or team')):data;
+  filtered=pool.filter(r=>{
     const saved=localStorage.getItem(r.id)||'';
     if(['closed','ineligible'].includes(r.status))return false;
     if(/students? only|student[- ]only|must be (currently )?enrolled|current student status required|student travel grant|student research competition|doctoral consortium/i.test([r.title,r.requirements,r.fit].join(' ')))return false;
@@ -86,7 +108,8 @@ function render(){
     return Object.values(r).join(' ').toLowerCase().includes(val('q').trim().toLowerCase());
   });
   const priority=r=>r.status==='open'||r.status==='Shortlist'?1:0;
-  filtered.sort((a,b)=>(view==='labs'?Number(b.alignment||0)-Number(a.alignment||0):
+  const hiring=r=>({Recruiting:4,'Hiring notice':3,'Standing invitation':2,'Undated call':2,'Planned hiring':1}[r.recruitment]||0);
+  filtered.sort((a,b)=>(view==='labs'?hiring(b)-hiring(a)||Number(b.alignment||0)-Number(a.alignment||0):
     view==='calls'?priority(b)-priority(a):0)||b.date.localeCompare(a.date)||Number(b.score||0)-Number(a.score||0));
   $('count').textContent=filtered.length;
   $('export').disabled=!filtered.length;
@@ -108,11 +131,18 @@ function render(){
     tag.className='tag '+r.owner.toLowerCase();
     meta.prepend(tag);
     body.append(button,meta);
-    if(view==='labs'&&r.fit)body.append(el('p',r.fit));
+    if(view==='labs'){
+      const summary=r.project&&r.project!=='unknown'?r.project:r.fit;
+      if(summary)body.append(el('p',summary));
+      if(r.role&&r.role!=='unknown')meta.append(' · '+r.role);
+      const contact=emailLink(r.contact);
+      if(contact)body.append(contact);
+    }
     const due=el('span',r.agent==='Research'&&r.status==='Review'?'Unverified lead':!r.deadline||/unknown|unconfirmed/i.test(r.deadline)?'Unconfirmed':formatDate(r.deadline));
     due.className='due';
     if(view==='labs'){
       due.textContent=(!r.recruitment||r.recruitment==='unknown')?'No verified opening':r.recruitment;
+      due.append(el('small','Checked '+formatDate(r.date)));
     }else if(view==='calls')due.append(el('small',r.status==='open'?'Open':r.status==='future'?'Upcoming':'Check status'));
     else if(needsCheck)due.append(el('small','Check eligibility'));
     const star=el('button','');star.className='save';
